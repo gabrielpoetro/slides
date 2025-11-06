@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gerador de Slides</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --text: #e5e7eb;
+      --accent: #60a5fa;
+      --muted: #9ca3af;
+    }
+    body {
+      margin: 0; font-family: Inter, system-ui, Arial, sans-serif;
+      background: linear-gradient(135deg, #0b1220, #0f172a 60%, #111827);
+      color: var(--text);
+    }
+    header {
+      padding: 24px; border-bottom: 1px solid #1f2937;
+      display: grid; gap: 12px;
+    }
+    .controls {
+      display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 12px;
+    }
+    input, select, button, textarea {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid #374151;
+      background: #0b1325; color: var(--text);
+    }
+    button {
+      cursor: pointer; border: 1px solid #334155; background: #0e1a33;
+    }
+    button.primary { background: var(--accent); color: #0b1220; border: none; }
+    button.ghost { background: transparent; border: 1px solid #334155; }
+    .deck {
+      padding: 24px; display: grid; gap: 24px;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    }
+    .slide {
+      background: radial-gradient(1200px 600px at 10% 10%, #0e1a33 0%, #0b1220 40%, #0a0f1f 100%);
+      border: 1px solid #1f2937; border-radius: 16px; padding: 20px;
+      display: grid; gap: 12px; position: relative; min-height: 220px;
+    }
+    .slide h2 { margin: 0; font-size: 24px; letter-spacing: 0.2px; }
+    .slide h3 { margin: 0; font-size: 18px; color: var(--muted); }
+    .slide ul { margin: 6px 0 0; padding-left: 18px; }
+    .slide footer {
+      position: absolute; bottom: 12px; right: 16px; font-size: 12px; color: var(--muted);
+    }
+    .toolbar {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .tag {
+      display: inline-block; padding: 4px 8px; border-radius: 999px;
+      background: #0e1a33; border: 1px solid #1f2937; color: var(--muted); font-size: 12px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .hidden { display: none; }
+    /* Modo de impressão (uma por página) */
+    @media print {
+      body { background: #fff; color: #000; }
+      .deck { display: block; }
+      .slide { page-break-after: always; background: #fff; border: 1px solid #ddd; color: #000; }
+      header, .actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gerador de Slides</h1>
+    <div class="controls">
+      <input id="theme" type="text" placeholder="Tema (ex.: Introdução a Machine Learning)" />
+      <input id="audience" type="text" placeholder="Público (ex.: iniciantes, executivos, desenvolvedores)" />
+      <select id="tone">
+        <option value="didático">Didático</option>
+        <option value="executivo">Executivo</option>
+        <option value="técnico">Técnico</option>
+        <option value="persuasivo">Persuasivo</option>
+      </select>
+      <button id="generate" class="primary">Gerar estrutura</button>
+    </div>
+    <div class="toolbar">
+      <span class="tag">Dica: você pode editar qualquer texto diretamente nos slides.</span>
+      <button id="addSlide" class="ghost">Adicionar slide vazio</button>
+      <button id="export" class="ghost">Imprimir / PDF</button>
+    </div>
+  </header>
+
+  <main class="deck" id="deck"></main>
+
+  <template id="slideTemplate">
+    <section class="slide" contenteditable="true">
+      <h2>Título do slide</h2>
+      <h3>Subtítulo</h3>
+      <ul>
+        <li>Ponto 1</li>
+        <li>Ponto 2</li>
+        <li>Ponto 3</li>
+      </ul>
+      <footer></footer>
+    </section>
+  </template>
+
+  <script>
+    const deck = document.getElementById('deck');
+    const template = document.getElementById('slideTemplate');
+    const themeEl = document.getElementById('theme');
+    const audienceEl = document.getElementById('audience');
+    const toneEl = document.getElementById('tone');
+
+    function addSlide({ title = 'Novo slide', subtitle = '', bullets = [], footer = '' } = {}) {
+      const node = template.content.cloneNode(true);
+      const slide = node.querySelector('.slide');
+      slide.querySelector('h2').textContent = title;
+      slide.querySelector('h3').textContent = subtitle;
+      const ul = slide.querySelector('ul');
+      ul.innerHTML = '';
+      bullets.forEach(b => {
+        const li = document.createElement('li');
+        li.textContent = b;
+        ul.appendChild(li);
+      });
+      slide.querySelector('footer').textContent = footer;
+      deck.appendChild(node);
+    }
+
+    function outline(theme, audience, tone) {
+      const baseFooter = audience ? `Para: ${audience} • Tom: ${tone}` : `Tom: ${tone}`;
+      const shortTheme = theme.length > 80 ? theme.slice(0, 77) + '…' : theme;
+
+      const agendaItems = [
+        'Contexto e motivação',
+        'Conceitos-chave',
+        'Exemplos práticos',
+        'Boas práticas',
+        'Próximos passos'
+      ];
+
+      const angle = {
+        didático: [
+          'Definição simples e clara',
+          'Por que importa no dia a dia',
+          'Exemplo prático passo a passo'
+        ],
+        executivo: [
+          'Impacto no negócio e métricas',
+          'Riscos e mitigação',
+          'Roadmap de adoção'
+        ],
+        técnico: [
+          'Arquitetura / componentes',
+          'Fluxo de dados / APIs',
+          'Benchmark e trade-offs'
+        ],
+        persuasivo: [
+          'Problema atual e dor',
+          'Proposta de valor',
+          'Prova social e resultados'
+        ]
+      }[tone] || ['Pontos principais'];
+
+      return [
+        { title: shortTheme, subtitle: 'Apresentação', bullets: ['Objetivo da sessão', 'Expectativas e resultados', 'Agenda'], footer: baseFooter },
+        { title: 'Agenda', subtitle: theme, bullets: agendaItems, footer: baseFooter },
+        { title: 'Contexto', subtitle: 'Por que isso importa agora?', bullets: angle.slice(0, 3), footer: baseFooter },
+        { title: 'Conceitos-chave', subtitle: theme, bullets: ['Termos essenciais', 'Como se relacionam', 'Onde aplicar'], footer: baseFooter },
+        { title: 'Exemplos', subtitle: 'Casos práticos', bullets: ['Cenário 1', 'Cenário 2', 'Cenário 3'], footer: baseFooter },
+        { title: 'Boas práticas', subtitle: 'Dicas e cuidados', bullets: ['Padrões recomendados', 'Erros comuns', 'Checklist rápido'], footer: baseFooter },
+        { title: 'Próximos passos', subtitle: 'Plano de ação', bullets: ['Recursos para aprofundar', 'Ações imediatas', 'Como medir resultados'], footer: baseFooter },
+        { title: 'Conclusão', subtitle: 'Recapitulando', bullets: ['Resumo dos aprendizados', 'Chamado à ação', 'Q&A'], footer: baseFooter }
+      ];
+    }
+
+    document.getElementById('generate').addEventListener('click', () => {
+      const theme = themeEl.value.trim();
+      const audience = audienceEl.value.trim();
+      const tone = toneEl.value;
+      if (!theme) {
+        alert('Insira um tema para gerar os slides.');
+        return;
+      }
+      deck.innerHTML = '';
+      const slides = outline(theme, audience, tone);
+      slides.forEach(addSlide);
+      // foco no primeiro slide para edição rápida
+      const firstSlide = deck.querySelector('.slide');
+      if (firstSlide) firstSlide.focus();
+    });
+
+    document.getElementById('addSlide').addEventListener('click', () => {
+      addSlide({
+        title: 'Slide personalizado',
+        subtitle: 'Edite livremente',
+        bullets: ['Item 1', 'Item 2', 'Item 3'],
+        footer: audienceEl.value ? `Para: ${audienceEl.value} • Tom: ${toneEl.value}` : `Tom: ${toneEl.value}`
+      });
+    });
+
+    document.getElementById('export').addEventListener('click', () => {
+      window.print();
+    });
+
+    // Atalhos úteis
+    document.addEventListener('keydown', (e) => {
+      // Ctrl/Cmd + N: novo slide
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        document.getElementById('addSlide').click();
+      }
+      // Ctrl/Cmd + P: imprimir
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        document.getElementById('export').click();
+      }
+    });
+  </script>
+</body>
+</html>
